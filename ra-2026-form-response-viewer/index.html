@@ -1,0 +1,243 @@
+
+<div id="sphinx-report">
+  <header class="hero">
+    <div class="brand">SPHINX <span>·</span> FRANCE 2030</div>
+    <div class="eyebrow">RAPPORT ANNUEL · 2026</div>
+    <h1>Compte rendu du programme</h1>
+    <p class="hero-subtitle">Sciences du Patrimoine : héritage, innovation, enjeux</p>
+    <div id="author" class="author"></div>
+  </header>
+
+  <main id="report-content">
+    <div class="empty">
+      <span>◈</span>
+      <p>Sélectionnez un programme dans le tableau pour afficher son rapport.</p>
+    </div>
+  </main>
+
+  <footer>
+    <span>PROJET SPHINX</span>
+    <span>RAPPORT ANNUEL 2026</span>
+  </footer>
+</div>
+<script src="./scripts.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+  --navy: #183653;
+  --blue: #315d82;
+  --light-blue: #eaf1f6;
+  --gold: #c4a66a;
+  --ink: #293747;
+  --muted: #718092;
+  --line: #e4e9ee;
+  --paper: #ffffff;
+  --soft: #f6f8fa;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f2f5f8;
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+#sphinx-report {
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 22px;
+}
+
+.hero {
+  background: var(--navy);
+  color: white;
+  padding: 34px 38px;
+  border-radius: 12px 12px 3px 3px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero:after {
+  content: "S";
+  position: absolute;
+  right: 28px;
+  bottom: -90px;
+  font-family: Georgia, serif;
+  font-size: 260px;
+  color: rgba(255,255,255,.045);
+  pointer-events: none;
+}
+
+.brand {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #e7d6b1;
+  margin-bottom: 28px;
+}
+
+.brand span { color: white; }
+
+.eyebrow {
+  color: #c4d2df;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.hero h1 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(26px, 4vw, 38px);
+  font-weight: 500;
+  margin: 7px 0;
+  line-height: 1.2;
+}
+
+.hero-subtitle {
+  color: #d3deea;
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+.author {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.2);
+  color: #e4ebf2;
+  font-size: 12px;
+}
+
+#report-content {
+  background: var(--paper);
+  padding: 28px;
+  box-shadow: 0 4px 18px rgba(20,40,60,.05);
+}
+
+.volet {
+  margin: 8px 0 30px;
+}
+
+.volet-heading {
+  background: var(--navy);
+  color: white;
+  padding: 15px 19px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 25px;
+}
+
+.section {
+  margin: 0 0 28px;
+}
+
+.section-title {
+  color: var(--navy);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 21px;
+  font-weight: 600;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 18px;
+}
+
+.subsection {
+  margin: 22px 0;
+}
+
+.subsection-title {
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+  margin: 0 0 12px;
+}
+
+.field {
+  padding: 0 0 17px 14px;
+  margin-bottom: 15px;
+  border-left: 2px solid #d6e2eb;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-bottom: 5px;
+}
+
+.field-value {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+  margin: 12px 0 22px;
+}
+
+.metric {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 15px;
+  min-width: 0;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.metric-value {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--navy);
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  text-align: center;
+  padding: 65px 20px;
+  color: var(--muted);
+}
+
+.empty span {
+  font-size: 34px;
+  color: var(--gold);
+}
+
+.empty p { font-size: 14px; }
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+@media (max-width: 600px) {
+  #sphinx-report { padding: 8px; }
+  .hero { padding: 24px 20px; }
+  #report-content { padding: 18px 14px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
