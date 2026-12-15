@@ -402,11 +402,20 @@ grist.ready({
 });
 
 grist.onRecord(function(record) {
+  console.log("SPHINX - Nouveau record reçu :", record);
+
   if (!record) {
-    $("report-content").innerHTML =
-      '<div class="empty"><span>◈</span><p>Sélectionnez un programme dans le tableau.</p></div>';
+    $("report-content").innerHTML = `
+      <div class="empty">
+        <span>◈</span>
+        <p>Aucun programme sélectionné.</p>
+      </div>
+    `;
     $("author").textContent = "";
     return;
   }
+
+  console.log("SPHINX - Mise à jour de la fiche");
+
   renderReport(record);
 });
