@@ -891,7 +891,26 @@ function enterLiveMode() {
   state.connected = true;
   $("mode-badge").textContent = "GRIST";
   $("mode-badge").className = "badge badge-live";
-  grist.ready({ requiredAccess: "full" });
+  // Déclaration des colonnes attendues par le widget (mapping config panel Grist).
+  // name == colId réel DATA_AGENDA → auto-mapping 1:1, panneau sans « placeholders ».
+  // Syntaxe officielle : grist.ready({requiredAccess, columns:[{name,title,type,optional}]})
+  // (grist-core app/plugin/CustomSectionAPI.ts : ColumnToMap, ColumnsToMap).
+  var WIDGET_COLUMNS = [
+    { name: "intitule_titre", title: "Titre (intitulé)", type: "Text", optional: true },
+    { name: "debut", title: "Début", type: "DateTime", optional: true },
+    { name: "fin", title: "Fin", type: "DateTime", optional: true },
+    { name: "type", title: "Type", type: "Choice", optional: true },
+    { name: "lieu", title: "Lieu", type: "Text", optional: true },
+    { name: "courte_presentation_avec_nom_des_intervenants_si_pertinent", title: "Courte présentation / intervenants", type: "Text", optional: true },
+    { name: "nom_prenom", title: "Nom / prénom", type: "Text", optional: true },
+    { name: "contact", title: "Contact", type: "Text", optional: true },
+    { name: "lien", title: "Lien", type: "Text", optional: true },
+    { name: "visible", title: "Visible (agenda public)", type: "Bool", optional: true },
+    { name: "programme", title: "Programme(s)", type: "RefList:PROGRAMME", optional: true },
+    { name: "projet", title: "Projet(s)", type: "RefList:DATA_PROJET", optional: true },
+    { name: "institutions_organisatrices", title: "Institutions organisatrices", type: "RefList:STRUCTURE", optional: true }
+  ];
+  grist.ready({ requiredAccess: "full", columns: WIDGET_COLUMNS });
   refreshAll().then(function () {
     renderChips(); renderProgFilter();
     $("conn-status").textContent = "Connecté — table « " + state.tableId + " »";
