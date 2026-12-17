@@ -1,4 +1,8 @@
 /* data-agenda-form — styles */
+/* Garde globale : l'attribut hidden doit toujours masquer, même si une règle
+   auteur impose un display (ex. .overlay { display:flex }) — sinon la modale
+   est visible au chargement et impossible à fermer. */
+[hidden] { display: none !important; }
 :root {
   --bg: #f5f7fa;
   --panel: #ffffff;
