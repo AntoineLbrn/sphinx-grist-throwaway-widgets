@@ -69,6 +69,37 @@ function refIds(v) {
   return v[0] === "L" ? v.slice(1) : v;
 }
 
+/* Normalisation des résultats fetchTable vers [{id, fields}] — l'API Grist
+ * renvoie un objet TableData/RecordMap, pas un tableau. Robustesse aux formes :
+ *  - tableau [{id, fields}] (mode démo, onRecords)          -> tel quel
+ *  - {id:[...], records:{rowId:{id, fields}|fields bruts}}  -> normalisé
+ *  - RecordMap plat {rowId: {id, fields}|fields bruts}      -> normalisé
+ *  - toute autre valeur                                     -> []          */
+function normalizeRecords(x) {
+  function toRecord(rowId, rec) {
+    if (rec && typeof rec === "object" && !Array.isArray(rec)) {
+      if (rec.fields && typeof rec.fields === "object") {
+        return { id: rec.id != null ? rec.id : rowId, fields: rec.fields };
+      }
+      return { id: rec.id != null ? rec.id : rowId, fields: rec };
+    }
+    return { id: rowId, fields: {} };
+  }
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === "object") {
+    /* Forme TableData Grist : {id:[...], records:{rowId:…}} */
+    if (Array.isArray(x.id) && x.records && typeof x.records === "object") {
+      return x.id.map(function (rowId) { return toRecord(rowId, x.records[rowId]); });
+    }
+    /* RecordMap plat {rowId: …} */
+    var keys = Object.keys(x);
+    if (keys.length && typeof x[keys[0]] === "object") {
+      return keys.map(function (rowId) { return toRecord(rowId, x[rowId]); });
+    }
+  }
+  return [];
+}
+
 /* datetime-local (heure locale) <-> epoch secondes (minuit local si allDay) */
 function localDateTimeString(d) {
   return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
@@ -166,6 +197,7 @@ function pickLabelCol(tableId, sampleRecord) {
 /* Lecture des références (PROGRAMME / DATA_PROJET / STRUCTURE) */
 function loadRefTable(tableId) {
   return grist.docApi.fetchTable(tableId).then(function (rows) {
+    rows = normalizeRecords(rows);
     state.refAccessOk[tableId] = true;
     var labelCol = "id", sample = {};
     if (rows.length) {
@@ -215,7 +247,7 @@ function detectTableId() {
 
 function loadAgendaRecords() {
   return grist.docApi.fetchTable(state.tableId).then(function (rows) {
-    state.records = rows;
+    state.records = normalizeRecords(rows);
     renderList();
   });
 }
@@ -516,9 +548,9 @@ function onSubmit(ev) {
       resetForm();
       return;
     }
-    return grist.docApi.fetchTable(state.tableId).then(function (rows) {
-      state.records = rows;
-      var created = rows.find(function (r) { return r.id === id; }) || { id: id, fields: fields };
+    return grist.docApi.fetchTable(state.tableId).then(function (fetched) {
+      state.records = normalizeRecords(fetched);
+      var created = state.records.find(function (r) { return r.id === id; }) || { id: id, fields: fields };
       state.sessionAdds.push(created);
       renderList();
       showSuccess(created);
