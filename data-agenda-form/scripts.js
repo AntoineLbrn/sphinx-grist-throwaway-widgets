@@ -365,19 +365,32 @@ function refreshAll() {
 
 /* Écriture */
 function apiAddRecord(fields) {
+  /* HOTFIX #6 : sur les versions récentes de Grist, le tuple d'action AddRecord est
+   * ["AddRecord", table_id, row_id, fields] — row_id EXPLICITE (actions.py core main :
+   * AddRecord = (table_id, row_id, columns) ; row_id=null -> allocation auto).
+   * Sans ce null, le 3e élément (column_values) est décalé -> sandbox :
+   * "AddRecord.__new__() missing 1 required positional argument: 'column_values'". */
   if (grist.docApi && grist.docApi.addRecord) {
     return grist.docApi.addRecord(state.tableId, fields);
   }
-  return grist.docApi.applyUserActions([["AddRecord", state.tableId, fields]]).then(function (r) { return r[0]; });
+  var action = ["AddRecord", state.tableId, null, fields];
+  log("DEBUG write AddRecord:", JSON.stringify({ action: action, fieldKeys: Object.keys(fields || {}) }));
+  return grist.docApi.applyUserActions([action]).then(function (r) { return r[0]; });
 }
 function apiUpdateRecord(id, fields) {
+  /* UpdateRecord = (table_id, row_id, columns) : notre tuple est déjà correct. */
   if (grist.docApi && grist.docApi.updateRecord) {
     return grist.docApi.updateRecord(state.tableId, id, fields);
   }
-  return grist.docApi.applyUserActions([["UpdateRecord", state.tableId, id, fields]]);
+  var action = ["UpdateRecord", state.tableId, id, fields];
+  log("DEBUG write UpdateRecord:", JSON.stringify({ action: action, fieldKeys: Object.keys(fields || {}) }));
+  return grist.docApi.applyUserActions([action]);
 }
 function apiDeleteRecords(ids) {
-  return grist.docApi.applyUserActions([["BulkRemoveRecord", state.tableId, ids]]);
+  /* BulkRemoveRecord = (table_id, row_ids) : inchangé. */
+  var action = ["BulkRemoveRecord", state.tableId, ids];
+  log("DEBUG write BulkRemoveRecord:", JSON.stringify({ action: action }));
+  return grist.docApi.applyUserActions([action]);
 }
 
 /* ---------- Composant multi-sélection avec recherche ---------- */
