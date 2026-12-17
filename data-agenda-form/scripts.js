@@ -220,7 +220,11 @@ function loadRefTable(tableId) {
 /* Détection de la table : selectedTable validée par le schéma, sinon DATA_AGENDA */
 function detectTableId() {
   var P = function (t) {
-    return grist.docApi.fetchTableSchema(t).catch(function () { return null; });
+    return grist.docApi.fetchTableSchema(t).then(function (s) {
+      if (!state.schemaCache) state.schemaCache = {};
+      state.schemaCache[t] = s; /* mutualisé avec loadTypeChoices */
+      return s;
+    }).catch(function () { return null; });
   };
   function hasAgendaCols(schema) {
     if (!schema || !schema.columns) return false;
@@ -245,6 +249,64 @@ function detectTableId() {
   });
 }
 
+/* Choix autorisés de la colonne Choice `type` (DATA_AGENDA) */
+function extractTypeChoices(schema) {
+  if (!schema) return [];
+  var cols = Array.isArray(schema) ? schema : (schema.columns || []);
+  var col = null;
+  for (var i = 0; i < cols.length; i++) {
+    if ((cols[i].colId || cols[i].id) === "type") { col = cols[i]; break; }
+  }
+  if (!col || !col.fields) return [];
+  var ch = col.fields.choices;
+  if (!Array.isArray(ch)) return [];
+  /* Repli défensif : encoding GristObjCode List ["L", ...] si présent */
+  if (ch.length === 1 && ch[0] === "L") return [];
+  if (ch.length > 1 && ch[0] === "L") return ch.slice(1);
+  return ch.filter(function (c) { return typeof c === "string" && c.length; });
+}
+
+/* Remplit le select #f-type : option vide conservée, valeur préservée si présente */
+function fillTypeSelect(choices, preserve) {
+  var sel = $("f-type");
+  if (!sel) return;
+  var prev = preserve != null ? preserve : sel.value;
+  sel.innerHTML = "";
+  var empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = "— Choisir un type —";
+  sel.appendChild(empty);
+  (choices || []).forEach(function (c) {
+    var o = document.createElement("option");
+    o.value = String(c);
+    o.textContent = String(c);
+    sel.appendChild(o);
+  });
+  sel.value = "";
+  if (prev !== "") {
+    var found = false;
+    var kids = sel.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      if (String(kids[i].value) === String(prev)) { found = true; break; }
+    }
+    sel.value = found ? prev : "";
+  }
+}
+
+/* Alimentation #f-type depuis le schéma réel : schéma -> records (collectTypes) -> KNOWN_TYPES */
+function loadTypeChoices() {
+  var sel = $("f-type");
+  var prev = sel ? sel.value : "";
+  var got = function (list) { fillTypeSelect(list && list.length ? list : collectTypes(), prev); };
+  var cached = state.schemaCache ? state.schemaCache[state.tableId] : null;
+  var pr = cached ? Promise.resolve(cached)
+    : (grist.docApi && grist.docApi.fetchTableSchema ? grist.docApi.fetchTableSchema(state.tableId)
+      : Promise.reject(new Error("fetchTableSchema indisponible")));
+  return pr.then(function (schema) {
+    got(extractTypeChoices(schema));
+  }).catch(function () { got(collectTypes()); });
+}
+
 function loadAgendaRecords() {
   return grist.docApi.fetchTable(state.tableId).then(function (rows) {
     state.records = normalizeRecords(rows);
@@ -256,7 +318,7 @@ function loadAgendaRecords() {
 function refreshAll() {
   var jobs = REF_TABLES.map(function (t) { return loadRefTable(t); });
   jobs.push(loadAgendaRecords());
-  jobs.push(detectTableId());
+  jobs.push(detectTableId().then(function () { return loadTypeChoices(); }));
   return Promise.all(jobs).then(function () {
     buildRefControls();
     renderList();
@@ -883,6 +945,7 @@ function enterDemoMode() {
     state.refLabelCol[t] = "label";
   });
   buildRefControls();
+  fillTypeSelect(collectTypes());
   renderChips(); renderProgFilter(); renderList(); renderSessionAdds();
   log("Mode démo actif. Utilisez le formulaire ; les écritures sont simulées en mémoire.");
 }
@@ -906,9 +969,9 @@ function enterLiveMode() {
     { name: "contact", title: "Contact", type: "Text", optional: true },
     { name: "lien", title: "Lien", type: "Text", optional: true },
     { name: "visible", title: "Visible (agenda public)", type: "Bool", optional: true },
-    { name: "programme", title: "Programme(s)", type: "RefList:PROGRAMME", optional: true },
-    { name: "projet", title: "Projet(s)", type: "RefList:DATA_PROJET", optional: true },
-    { name: "institutions_organisatrices", title: "Institutions organisatrices", type: "RefList:STRUCTURE", optional: true }
+    { name: "programme", title: "Programme(s)", type: "RefList", optional: true },
+    { name: "projet", title: "Projet(s)", type: "RefList", optional: true },
+    { name: "institutions_organisatrices", title: "Institutions organisatrices", type: "RefList", optional: true }
   ];
   grist.ready({ requiredAccess: "full", columns: WIDGET_COLUMNS });
   refreshAll().then(function () {
