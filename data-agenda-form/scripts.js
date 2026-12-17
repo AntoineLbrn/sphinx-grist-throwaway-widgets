@@ -63,10 +63,15 @@ function pad2(n) { return (n < 10 ? "0" : "") + n; }
 function toEpoch(d) { return Math.floor(new Date(d).getTime() / 1000); }
 function fromEpoch(s) { return new Date((s || 0) * 1000); }
 
-/* Référence List Grist -> tableau d'ids (accepte ["L",a,b] ou [a,b]) */
+/* Référence List Grist -> tableau d'ids NUMÉRIQUES (accepte ["L",a,b], [a,b],
+ * codes "r" ["r",table,[ids]] ; les valeurs non numériques sont écartées) */
 function refIds(v) {
   if (!Array.isArray(v)) return [];
-  return v[0] === "L" ? v.slice(1) : v;
+  var arr = v;
+  if (typeof arr[0] === "string") arr = arr.slice(1); /* codes GristObjCode "L"/"r" */
+  if (arr.length === 1 && Array.isArray(arr[0])) arr = arr[0];
+  else if (typeof arr[0] === "string" && Array.isArray(arr[1])) arr = arr[1]; /* ["r", tableId, [ids]] */
+  return arr.filter(function (x) { return typeof x === "number" && isFinite(x); });
 }
 
 /* Normalisation des résultats fetchTable vers [{id, fields}] — l'API Grist
@@ -91,9 +96,20 @@ function normalizeRecords(x) {
     if (Array.isArray(x.id) && x.records && typeof x.records === "object") {
       return x.id.map(function (rowId) { return toRecord(rowId, x.records[rowId]); });
     }
+    /* Forme colonnaire plate (fetchTable API réelle) : {id:[...], colId:[...]} —
+     * sans cette branche, ces clés de colonnes étaient prises pour des rowIds
+     * ("#bureau_scientifique", "#co_porteurs", "#display", "#document_id"…). */
+    var flatKeys = Object.keys(x).filter(function (k) { return k !== "id"; });
+    if (Array.isArray(x.id) && flatKeys.length && flatKeys.every(function (k) { return Array.isArray(x[k]); })) {
+      return x.id.map(function (rowId, i) {
+        var fields = {};
+        flatKeys.forEach(function (k) { fields[k] = x[k][i]; });
+        return { id: rowId, fields: fields };
+      });
+    }
     /* RecordMap plat {rowId: …} */
     var keys = Object.keys(x);
-    if (keys.length && typeof x[keys[0]] === "object") {
+    if (keys.length && typeof x[keys[0]] === "object" && !Array.isArray(x.id)) {
       return keys.map(function (rowId) { return toRecord(rowId, x[rowId]); });
     }
   }
@@ -197,13 +213,18 @@ function pickLabelCol(tableId, sampleRecord) {
 /* Lecture des références (PROGRAMME / DATA_PROJET / STRUCTURE) */
 function loadRefTable(tableId) {
   return grist.docApi.fetchTable(tableId).then(function (rows) {
+    /* DEBUG temporaire (hotfix #5) : forme brute renvoyee par fetchTable */
+    if (Array.isArray(rows)) log("DEBUG refs " + tableId + " raw: tableau, n=" + rows.length);
+    else if (rows && typeof rows === "object") log("DEBUG refs " + tableId + " raw: objet, cles=" + Object.keys(rows).slice(0, 15).join(","));
     rows = normalizeRecords(rows);
+    log("DEBUG refs " + tableId + " normalise n=" + rows.length);
     state.refAccessOk[tableId] = true;
     var labelCol = "id", sample = {};
     if (rows.length) {
       sample = rows[0].fields || {};
       labelCol = pickLabelCol(tableId, sample);
     }
+    log("DEBUG refs " + tableId + " labelCol=" + labelCol + " sample=" + JSON.stringify(sample).slice(0, 150));
     state.refLabelCol[tableId] = labelCol;
     state.refData[tableId] = rows.map(function (r) {
       var f = r.fields || {};
@@ -297,19 +318,33 @@ function fillTypeSelect(choices, preserve) {
 function loadTypeChoices() {
   var sel = $("f-type");
   var prev = sel ? sel.value : "";
-  var got = function (list) { fillTypeSelect(list && list.length ? list : collectTypes(), prev); };
+  /* Chaîne de repli : choix du schéma -> valeurs réelles des records -> KNOWN_TYPES (dernier recours) */
+  var fallback = function () {
+    var recTypes = collectTypes();
+    log("DEBUG type: repli records, choix=" + JSON.stringify(recTypes) + " (KNOWN_TYPES si vide)");
+    fillTypeSelect(recTypes.length ? recTypes : KNOWN_TYPES, prev);
+  };
   var cached = state.schemaCache ? state.schemaCache[state.tableId] : null;
   var pr = cached ? Promise.resolve(cached)
     : (grist.docApi && grist.docApi.fetchTableSchema ? grist.docApi.fetchTableSchema(state.tableId)
       : Promise.reject(new Error("fetchTableSchema indisponible")));
   return pr.then(function (schema) {
-    got(extractTypeChoices(schema));
-  }).catch(function () { got(collectTypes()); });
+    var choices = extractTypeChoices(schema);
+    log("DEBUG type: schema choices extraits=" + JSON.stringify(choices));
+    if (choices && choices.length) fillTypeSelect(choices, prev);
+    else fallback();
+  }).catch(function () { fallback(); });
 }
 
 function loadAgendaRecords() {
   return grist.docApi.fetchTable(state.tableId).then(function (rows) {
+    /* DEBUG temporaire (hotfix #5) : forme brute + 1er echantillon programme/type */
+    if (Array.isArray(rows)) log("DEBUG agenda raw: tableau, n=" + rows.length);
+    else if (rows && typeof rows === "object") log("DEBUG agenda raw: objet, cles=" + Object.keys(rows).slice(0, 15).join(","));
     state.records = normalizeRecords(rows);
+    log("DEBUG agenda normalise n=" + state.records.length + " premier={p:" +
+      JSON.stringify(state.records[0] ? state.records[0].fields.programme : null) + ",t:" +
+      JSON.stringify(state.records[0] ? state.records[0].fields.type : null) + "}");
     renderList();
   });
 }
@@ -318,8 +353,11 @@ function loadAgendaRecords() {
 function refreshAll() {
   var jobs = REF_TABLES.map(function (t) { return loadRefTable(t); });
   jobs.push(loadAgendaRecords());
-  jobs.push(detectTableId().then(function () { return loadTypeChoices(); }));
+  jobs.push(detectTableId());
   return Promise.all(jobs).then(function () {
+    /* Le select type est rempli APRÈS chargement des records (pas de course) */
+    return loadTypeChoices();
+  }).then(function () {
     buildRefControls();
     renderList();
   });
@@ -381,6 +419,8 @@ function buildRefControl(tableId, wrapId, containerId) {
   function renderSelected() {
     selectedBox.innerHTML = "";
     (state.selectedRefs[tableId] || []).forEach(function (id) {
+      /* Garde anti "#colId" : un id de record est toujours numerique */
+      if (typeof id !== "number" || !isFinite(id)) { log("DEBUG chip non-numerique ignore:", id); return; }
       var item = items.find(function (x) { return x.id === id; });
       var tag = document.createElement("span");
       tag.className = "ref-tag";
@@ -672,7 +712,8 @@ function renderPreview() {
 /* ---------- Liste : recherche, filtres, tri ---------- */
 function collectTypes() {
   var set = {};
-  KNOWN_TYPES.forEach(function (t) { set[t] = true; });
+  /* Valeurs RÉELLES uniquement (pas de fusion des constantes de test KNOWN_TYPES :
+   * les chips et le select type doivent refléter les données, pas un repli). */
   state.records.forEach(function (r) { if (hasValue(r.fields.type)) set[r.fields.type] = true; });
   return Object.keys(set);
 }
