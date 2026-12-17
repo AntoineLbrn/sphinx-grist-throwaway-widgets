@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda SPHINX — Saisie</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="app-title">
+    <h1>Agenda SPHINX</h1>
+    <span class="subtitle">Saisie des événements</span>
+  </div>
+  <div class="header-badges">
+    <span id="mode-badge" class="badge badge-demo">DÉMO</span>
+    <span id="conn-status" class="conn-status"></span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ PANNEAU FORMULAIRE ============ -->
+  <section class="form-panel" aria-label="Formulaire de saisie">
+    <h2 id="form-title">Nouvel événement</h2>
+
+    <div id="edit-banner" class="edit-banner" hidden>
+      Modification du record #<span id="edit-id"></span> — <button type="button" class="link-btn" id="btn-cancel-edit">annuler</button>
+    </div>
+
+    <div id="form-error" class="notice notice-error" hidden role="alert"></div>
+    <div id="success-banner" class="notice notice-success" hidden role="status">
+      <strong>✓ Événement créé.</strong>
+      <button type="button" class="link-btn" id="btn-another">Ajouter un autre</button>
+    </div>
+
+    <form id="agenda-form" novalidate>
+      <div class="field">
+        <label for="f-title">Titre de l'événement <span class="req">*</span></label>
+        <input type="text" id="f-title" required placeholder="ex. Journée d'étude : matérialités du patrimoine">
+      </div>
+
+      <div class="field">
+        <label for="f-debut">Début <span class="req">*</span></label>
+        <input type="datetime-local" id="f-debut" required>
+        <div class="presets" role="group" aria-label="Raccourcis de dates">
+          <button type="button" class="preset" data-preset="today">Aujourd'hui</button>
+          <button type="button" class="preset" data-preset="tomorrow">Demain</button>
+          <button type="button" class="preset" data-preset="plus1">+1 j</button>
+          <button type="button" class="preset" data-preset="plus2h">Fin = début + 2 h</button>
+          <button type="button" class="preset" data-preset="clear-fin">Effacer fin</button>
+        </div>
+        <label class="check-label" style="margin-top:8px">
+          <input type="checkbox" id="f-allday"> Toute la journée
+        </label>
+      </div>
+
+      <div class="field">
+        <label for="f-fin">Fin <span class="opt">(optionnel)</span></label>
+        <input type="datetime-local" id="f-fin">
+      </div>
+
+      <p id="preview-dates" class="preview-dates" aria-live="polite"></p>
+
+      <div class="field">
+        <label for="f-type">Type</label>
+        <select id="f-type">
+          <option value="">— Choisir un type —</option>
+          <option>Journée d'étude</option>
+          <option>Table ronde</option>
+          <option>Projection/Débat</option>
+          <option>Autre</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="f-lieu">Lieu</label>
+        <input type="text" id="f-lieu" placeholder="ex. INHA, salle Vasari">
+      </div>
+
+      <div class="field">
+        <label for="f-desc">Description / intervenants</label>
+        <textarea id="f-desc" rows="4" placeholder="Courte présentation, nom des intervenants…"></textarea>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="f-nom">Nom / prénom (contact du responsable)</label>
+          <input type="text" id="f-nom">
+        </div>
+        <div class="field">
+          <label for="f-contact">Contact (email…)</label>
+          <input type="text" id="f-contact" placeholder="prenom.nom@ exemple.fr">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-lien">Lien (URL)</label>
+        <input type="url" id="f-lien" placeholder="https://…">
+      </div>
+
+      <div class="field">
+        <label class="check-label">
+          <input type="checkbox" id="f-visible" checked> Visible dans l'agenda public
+        </label>
+      </div>
+
+      <!-- Références multiples -->
+      <div class="field" id="ref-programme-wrap">
+        <label>Programme(s)</label>
+        <div id="ref-programme" class="ref-control"></div>
+      </div>
+      <div class="field" id="ref-projet-wrap">
+        <label>Projet(s)</label>
+        <div id="ref-projet" class="ref-control"></div>
+      </div>
+      <div class="field" id="ref-struct-wrap">
+        <label>Institutions organisatrices</label>
+        <div id="ref-struct" class="ref-control"></div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="btn-submit">Ajouter à l'agenda</button>
+        <span class="form-hint" id="ref-hint"></span>
+      </div>
+    </form>
+
+    <div id="session-adds" class="session-adds" hidden>
+      <h3>Ajouts de cette session</h3>
+      <ul id="session-list"></ul>
+    </div>
+  </section>
+
+  <!-- ============ PANNEAU LISTE ============ -->
+  <section class="list-panel" aria-label="Liste des événements">
+    <div class="list-toolbar">
+      <h2>Événements <span id="list-count" class="count"></span></h2>
+      <div class="toolbar-row">
+        <input type="search" id="f-search" placeholder="Rechercher (titre, lieu, description…)" aria-label="Recherche plein texte">
+        <button type="button" id="btn-sort" class="sort-btn" title="Inverser le tri">↑ Date</button>
+      </div>
+      <div id="type-chips" class="chips" role="group" aria-label="Filtre par type"></div>
+      <div class="toolbar-row">
+        <select id="f-prog-filter" aria-label="Filtrer par programme">
+          <option value="ALL">Tous les programmes</option>
+        </select>
+      </div>
+    </div>
+    <div id="event-list" class="event-list"></div>
+    <div id="list-empty" class="list-empty" hidden>Aucun événement ne correspond aux critères.</div>
+  </section>
+</main>
+
+<!-- ============ MODALE DÉTAIL ============ -->
+<div id="detail-overlay" class="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <button type="button" class="modal-close" id="btn-close-detail" aria-label="Fermer">×</button>
+    <h2 id="detail-title">Détail de l'événement</h2>
+    <div id="detail-content"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="btn-edit">Modifier</button>
+      <button type="button" class="btn-danger" id="btn-delete">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="./scripts.js"></script>
+</body>
+</html>
